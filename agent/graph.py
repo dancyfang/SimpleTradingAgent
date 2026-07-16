@@ -14,7 +14,7 @@ How to extend:
   - Memory: pass memory objects into the node factory functions in nodes.py.
 """
 
-from langchain_anthropic import ChatAnthropic
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START, END
 from langgraph.prebuilt import ToolNode
 
@@ -40,7 +40,7 @@ class GraphBuilder:
             1 = bull once, bear once, then manager. Raise for richer debate.
     """
 
-    def __init__(self, llm: ChatAnthropic, max_debate_rounds: int = 1):
+    def __init__(self, llm: ChatGoogleGenerativeAI, max_debate_rounds: int = 1):
         self.llm = llm
         self.logic = ConditionalLogic(max_debate_rounds)
 
@@ -88,19 +88,20 @@ class GraphBuilder:
         return wf.compile()
 
 
-def build_graph(max_debate_rounds: int = 1, model: str = "claude-haiku-4-5-20251001"):
+def build_graph(max_debate_rounds: int = 1, model: str = "gemini-2.5-flash"):
     """Convenience function: create LLM + graph in one call.
 
-    Uses claude-haiku by default for cost efficiency during backtesting.
-    Switch to claude-sonnet-4-6 or claude-opus-4-6 for deeper analysis.
+    Uses gemini-2.0-flash by default for cost efficiency during backtesting.
+    Switch to gemini-2.0-pro or gemini-1.5-pro for deeper analysis.
     """
     import os
     from dotenv import load_dotenv
     load_dotenv()
 
-    llm = ChatAnthropic(
+    llm = ChatGoogleGenerativeAI(
         model=model,
-        api_key=os.getenv("ANTHROPIC_API_KEY"),
+        google_api_key=os.getenv("GEMINI_API_KEY"),
         max_tokens=4096,
+        convert_system_message_to_human=True,
     )
     return GraphBuilder(llm, max_debate_rounds).build()

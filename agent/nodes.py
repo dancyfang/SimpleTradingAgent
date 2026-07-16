@@ -81,16 +81,20 @@ def create_market_analyst_node(llm):
 
         # First call: messages is empty — inject the initial human task
         messages = state["messages"]
+        initial_human = None
         if len(messages) == 0:
-            messages = [HumanMessage(
+            initial_human = HumanMessage(
                 content=f"Analyse {ticker} as of {analysis_date}. "
                         f"Use the tools to gather data, then write your report."
-            )]
+            )
+            messages = [initial_human]
 
         chain = prompt.partial(ticker=ticker, analysis_date=analysis_date) | llm_with_tools
         response = chain.invoke(messages)
 
-        updates: dict = {"messages": [response]}
+        # Persist initial human message so subsequent calls see a proper user turn
+        new_messages = [initial_human, response] if initial_human else [response]
+        updates: dict = {"messages": new_messages}
 
         # If no tool calls, this is the final report — save it to state
         if not response.tool_calls:

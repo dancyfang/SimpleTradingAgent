@@ -32,6 +32,7 @@ load_dotenv()
 
 def cmd_analyze(args) -> None:
     from agent.graph import build_graph
+    import datetime
 
     graph = build_graph(
         max_debate_rounds=args.debate_rounds,
@@ -76,6 +77,52 @@ def cmd_analyze(args) -> None:
     print(f"\n{'━' * 60}")
     print(f"  SIGNAL:  {result['signal']}")
     print(f"{'━' * 60}\n")
+
+    # ── Save to log file ──────────────────────────────────────────────────
+    if args.log:
+        generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        # Extract the markdown summary table from the market report (lines with |)
+        table_lines = [l for l in result["market_report"].splitlines() if l.strip().startswith("|")]
+        market_table = "\n".join(table_lines) if table_lines else "_No summary table available._"
+
+        # Extract bullet points from the final decision (lines starting with * or -)
+        decision_bullets = [
+            l for l in result["final_decision"].splitlines()
+            if l.strip().startswith(("*", "-", "•"))
+        ]
+        decision_summary = "\n".join(decision_bullets) if decision_bullets else result["final_decision"]
+
+        log_entry = f"""\
+---
+
+## {args.ticker} — {args.date}
+
+| Field         | Value              |
+| ------------- | ------------------ |
+| Ticker        | {args.ticker}      |
+| Analysis Date | {args.date}        |
+| **Signal**    | **{result['signal']}** |
+| Generated At  | {generated_at}     |
+| Model         | {args.model}       |
+
+### Technical Summary
+
+{market_table}
+
+### Debate — Key Arguments
+
+{result['debate_state']['history']}
+
+### Manager Decision
+
+{decision_summary}
+
+"""
+        log_path = args.log
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(log_entry)
+        print(f"Log appended to {log_path}")
 
 
 def cmd_backtest(args) -> None:
@@ -132,8 +179,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_analyze.add_argument("--date",          required=True, help="Analysis date YYYY-MM-DD")
     p_analyze.add_argument("--debate-rounds", type=int, default=1,
                            help="Bull/bear debate rounds (default 1)")
-    p_analyze.add_argument("--model",         default="claude-haiku-4-5-20251001",
-                           help="Anthropic model ID")
+    p_analyze.add_argument("--model",         default="gemini-2.5-flash",
+                           help="Gemini model ID")
+    p_analyze.add_argument("--log",           default=None, metavar="FILE",
+                           help="Append results to this Markdown log file (e.g. trading_log.md)")
 
     # ── backtest ──────────────────────────────────────────────────────────
     p_bt = sub.add_parser("backtest", help="Backtest over a date range.")
@@ -145,7 +194,7 @@ def build_parser() -> argparse.ArgumentParser:
                       choices=["daily", "weekly", "biweekly", "monthly"],
                       help="How often the agent analyses the stock")
     p_bt.add_argument("--debate-rounds", type=int, default=1)
-    p_bt.add_argument("--model",         default="claude-haiku-4-5-20251001")
+    p_bt.add_argument("--model",         default="gemini-2.5-flash")
     p_bt.add_argument("--save",          action="store_true", help="Save chart to PNG")
     p_bt.add_argument("--no-show",       action="store_true", help="Don't open chart window")
 
